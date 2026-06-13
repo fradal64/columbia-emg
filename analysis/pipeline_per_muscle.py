@@ -111,7 +111,7 @@ def figure_for_muscle(name, rec, mname, i, j, mvc_peak):
         pk = int(np.argmax(env))
         ax[2].axvline(t_env[pk], color="crimson", lw=1.0)
         ax[2].plot(t_env[pk], env[pk], "o", color="crimson", ms=5)
-        ax[2].annotate(f"MVC peak = {env[pk]:.0f} a.u. (= 100%%)",
+        ax[2].annotate(f"MVC peak = {env[pk]:.0f} a.u. (= 100%)",
                        (t_env[pk], env[pk]), textcoords="offset points",
                        xytext=(8, -4), fontsize=8, color="crimson")
         title3 = "3. PROCESSED  —  rectified + RMS envelope; peak = MVC reference"
