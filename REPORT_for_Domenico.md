@@ -1,155 +1,103 @@
-# EMG Analysis — Plain-Language Report
+# EMG Processing — Technical Note
 
-**For:** Domenico Di Fonza
-**What this is:** a step-by-step, non-technical explanation of how the three EMG
-recordings were read, cleaned, and turned into the results — and what the results say.
-
----
-
-## In one paragraph
-
-You sent three recordings of muscle electrical activity (EMG) from five arm/shoulder
-muscles: one where each muscle pushed as hard as it could (the "maximum" test), one
-during a moving exercise, and one during a ~30-second static hold. I opened the files,
-cleaned up the signals, measured how strongly each muscle was working, and expressed
-everything as a **percentage of each muscle's own maximum** so the five muscles can be
-compared fairly. All the numbers, tables, and charts are in the `output` folder.
+**Prepared for:** Domenico Di Fonza
+**Purpose:** document how the three recordings (MVC, dynamic, isometric) were read from
+the raw Deymed files and processed into the MVC, segmental-RMS, and %MVC measures. This
+covers the signal handling only — the computed values are in `output/` for you to interpret.
 
 ---
 
-## A few words you'll see (kept simple)
+## 1. File format and signal extraction
 
-- **EMG** – the tiny electrical signal a muscle produces when it contracts. Bigger
-  signal = harder the muscle is working.
-- **The five muscles** (in the order they were recorded):
-  1. Flexor carpi radialis (a forearm muscle)
-  2. Biceps brachii (front of the upper arm)
-  3. Deltoid lateralis (side of the shoulder)
-  4. Deltoid anterior (front of the shoulder)
-  5. Upper trapezius (top of the shoulder/neck)
-- **"Activation level"** – how strongly a muscle is working at a given moment. We measure
-  it as the *average size of the EMG wiggles* over a stretch of time (the technical name
-  is **RMS** — think of it as the signal's "loudness").
-- **MVC** – *Maximum Voluntary Contraction*: the strongest a muscle can push. We use each
-  muscle's own maximum as its **100% reference**.
-- **% MVC** – activation expressed as a percentage of that muscle's maximum. This is the
-  main number to read: 50% MVC means "the muscle was working at half of its maximum."
+The recordings are **Deymed TruScan "V3.0"** files (`.EEG` signal + `.EE_`/`.AN30`/`.TMS`
+metadata sidecars). There is no off-the-shelf reader for this format, so the binary layout
+was decoded directly and cross-checked before any analysis.
 
----
+Layout the reader uses:
+- 16-byte ASCII magic (`V3.0`), then a 32-bit little-endian **data offset** at byte `0x10`
+  (= 2773 here);
+- the header holds one descriptor block per channel (sampling rate, channel full-scale,
+  label);
+- the signal section is **float32, little-endian, 13 channels, multiplexed** (one
+  interleaved set of all channels per time point), sampled at **4096 Hz**.
 
-## How it was done — step by step
+Recording lengths recovered from the files: MVC 1,427,692 samples (348.6 s),
+dynamic 762,918 (186.3 s), isometric 184,051 (44.9 s).
 
-### Step 1 — Opening the recordings
-The files come from the lab's Deymed machine in a special format that ordinary programs
-can't open directly. I wrote a small reader that decodes them. From the files themselves
-I confirmed:
-- the machine recorded **4096 measurements per second**, and
-- there were **5 muscles** actually connected (the recording slots for a 6th muscle pair
-  were empty, and there were no event-marker pulses).
+The extraction was verified three independent ways:
+1. **Size arithmetic** — `(file size − 2773) / 4 bytes / 13 channels` returns an integer
+   sample count for all three files.
+2. **Embedded markers** — those sample counts match the values stored in each `.EE_`
+   marker line.
+3. **Data type** — float32 (not int16) is confirmed by signal continuity: per-channel
+   lag-1 autocorrelation ≈ 1.0 only under the float32 interpretation.
 
-So nothing was assumed — the muscle count, the speed, and the durations were all read
-straight out of the files.
+It was also validated against the lab's own code: `conveeg2mat.m` loads a BrainVision
+export via EEGLAB (`pop_loadbv`) and assigns six channels in the order
+`R_fdi, R_wri, R_bic, L_fdi, L_wri, L_bic`, which matches the montage stored in the `.EE_`
+and confirms the channel order used here. (Their route goes through a BrainVision export;
+the reader here parses the Deymed file directly, so that export step isn't needed.)
 
-### Step 2 — Building each muscle's signal
-Each muscle is measured by **two electrodes**, and the muscle's true signal is the
-*difference* between them (this is standard — it cancels out interference picked up by
-both electrodes equally). I computed that difference for each of the five muscles.
+## 2. Channel configuration and muscle derivation
 
-### Step 3 — Cleaning the signal
-Raw EMG carries some unwanted content: a slow "baseline drift," and electrical hum from
-the mains power. I removed both with standard filters, leaving only the genuine muscle
-activity. (Technical note for the record: a 20–450 Hz band-pass plus a 60 Hz notch — the
-standard surface-EMG settings.)
+The 12 EMG inputs form six **bipolar derivations** (each muscle = difference of its
+electrode pair). Across all three files, EMG_1–EMG_10 carry signal (five active
+derivations), the sixth pair (EMG_11–EMG_12) sits at rail (inactive), and the digital
+trigger channel is empty (no event markers — hence segmentation is by equal time division).
 
-### Step 4 — Measuring activation
-For every muscle I measured its **activation level** (the average size of the EMG, i.e.
-RMS). This single number captures "how hard the muscle was working."
+The five active derivations were assigned, in acquisition order, to the muscle list you
+provided:
 
-### Step 5 — The three analyses you asked for
-- **Maximum test (MVC):** for each muscle I found its **highest activation** across the
-  whole recording — that becomes the muscle's personal 100%.
-- **Dynamic exercise:** I split the recording into **6 equal time slices** and measured
-  activation in each, so you can see how it changes from the start to the end of the
-  movement.
-- **Static hold (isometric):** I split the recording into **3 equal parts — beginning,
-  middle, end** — to see whether activation rises or falls as the hold goes on.
+| # | Derivation | Muscle |
+|---|------------|--------|
+| 1 | EMG_1 − EMG_2  | Flexor carpi radialis |
+| 2 | EMG_3 − EMG_4  | Biceps brachii |
+| 3 | EMG_5 − EMG_6  | Deltoid lateralis |
+| 4 | EMG_7 − EMG_8  | Deltoid anterior |
+| 5 | EMG_9 − EMG_10 | Upper trapezius |
 
-### Step 6 — Making muscles comparable
-Finally I divided each activation value by that muscle's maximum and multiplied by 100,
-giving **% MVC**. Now a forearm muscle and a shoulder muscle can be compared on the same
-0–100% scale.
+The labels stored in the file are the lab's default TMS template and were overridden. This
+positional mapping should be checked against the actual electrode placement — it's a
+single line in the script if the order differed.
 
----
+## 3. Pre-processing
 
-## The results
+Per muscle, in order:
+1. bipolar derivation (electrode-pair difference);
+2. mean removal;
+3. band-pass: **20–450 Hz**, 4th-order Butterworth, zero-phase (`filtfilt`);
+4. notch: **60 Hz** (mains), zero-phase.
 
-### 1) Maximum test — each muscle's peak (its personal 100%)
-This is the reference each muscle is measured against; the actual numbers matter less than
-the fact that every muscle reached a clear maximum.
+## 4. Computed measures
 
-| Muscle | Reached a clear maximum? |
-|---|---|
-| Flexor carpi radialis | yes |
-| Biceps brachii | yes |
-| Deltoid lateralis | yes |
-| Deltoid anterior | yes |
-| Upper trapezius | yes |
+- **MVC (per muscle):** peak of a **250 ms moving-RMS envelope** over the full MVC
+  recording.
+- **Dynamic:** recording split into **6 equal-length segments**; **RMS** per segment.
+- **Isometric:** recording split into **3 equal-length segments** (initial / central /
+  final); **RMS** per segment.
+- **Normalisation:** each segment RMS expressed as **% MVC** = 100 × segment RMS ÷ that
+  muscle's MVC peak.
 
-### 2) Dynamic exercise — activation across the movement (% of each muscle's max)
+## 5. Units
 
-| Muscle | Slice 1 | 2 | 3 | 4 | 5 | 6 |
-|---|--:|--:|--:|--:|--:|--:|
-| Flexor carpi radialis | 6 | 11 | 13 | 15 | 12 | 14 |
-| Biceps brachii | 13 | 16 | 11 | 13 | 10 | 18 |
-| Deltoid lateralis | 13 | 24 | 33 | 21 | 32 | 20 |
-| Deltoid anterior | 5 | 18 | 17 | 16 | 16 | 15 |
-| Upper trapezius | 14 | 18 | 26 | 25 | 27 | 24 |
+Amplitudes are in **device units (a.u.)**; an absolute µV conversion was not applied
+because the raw files don't carry the full-scale→µV factor. The per-channel scale **cancels
+in % MVC**, so %MVC is exact regardless of calibration. µV could be added later from a
+BrainVision `.vhdr` export if needed.
 
-*What it shows:* the shoulder muscles (deltoid lateralis, upper trapezius) work hardest;
-activation is lowest at the very start and rises once the movement is underway. Chart:
-`output/figures/dynamic_trend.png`.
+## 6. Scope
 
-### 3) Static hold — beginning vs middle vs end (% of each muscle's max)
-
-| Muscle | Beginning | Middle | End |
-|---|--:|--:|--:|
-| Flexor carpi radialis | 16 | 14 | 17 |
-| Biceps brachii | 16 | 12 | 14 |
-| Deltoid anterior | 31 | 44 | 46 |
-| Deltoid lateralis | 52 | 61 | 67 |
-| Upper trapezius | 56 | 66 | 71 |
-
-*What it shows:* the shoulder muscles (deltoids, trapezius) climb steadily from beginning
-to end — the classic sign of a muscle working harder to keep going during a sustained
-hold — while the forearm and biceps stay low and steady. Chart:
-`output/figures/isometric_trend.png`.
+These three files are the **upper-limb** run (five muscles). The **lower-limb** set (rectus
+femoris, vastus lateralis, vastus medialis) is a separate session and runs through the same
+procedure unchanged.
 
 ---
 
-## A few honest notes (please read)
+## Outputs
 
-1. **Muscle order — please confirm.** The machine's files store the lab's old default
-   labels (for a different study), so I ignored them and assigned your five muscles **in
-   the order you listed them in the email**. If the electrodes were actually connected in
-   a different order, just tell me and I'll relabel — it's a one-line change, no
-   reprocessing needed.
-2. **These are the "simulation" files.** They behave like a rehearsal of the protocol
-   rather than real muscle data, exactly as you described. The important thing is that the
-   *method* is correct and ready for the real recordings with the children.
-3. **Upper limb only.** These three files contain the five **upper-limb** muscles. The
-   three **lower-limb** muscles (rectus femoris, vastus lateralis, vastus medialis) are a
-   separate session — send those files and the same procedure runs on them unchanged.
-4. **Units.** Results are given as **% of maximum**, which is the right way to compare
-   muscles and participants and needs no special calibration. (Absolute microvolts aren't
-   necessary for any of this; if you ever need them, one extra export file from the Deymed
-   software would let me add them.)
-
----
-
-## Where everything is
-
-- **Results to open in Excel:** `output/EMG_results.xlsx`
-- **Charts:** `output/figures/`
-- **Same tables as plain CSV:** `output/01_…`, `02_…`, `03_…`
-- **The exact recipe (for your records / a methods section):** `METHODS.md`
-- **The program that produced it all:** `analysis/emg_analysis.py` (re-runs in one step)
+- `output/EMG_results.xlsx` — MVC peaks, dynamic (6-segment) and isometric (3-segment) RMS,
+  and % MVC tables.
+- `output/*.csv` — the same tables as CSV.
+- `output/figures/` — % MVC plots.
+- `analysis/emg_analysis.py` — the full procedure (re-runs in one command);
+  `METHODS.md` — concise reference and reproduction steps.
