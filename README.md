@@ -86,6 +86,40 @@ Finally each window's value is divided by that muscle's maximum and ×100, givin
 muscle on the same 0–100% scale, so they can be compared fairly. These numbers
 are written directly on the third panel of each figure.
 
+### The processing, as formulas
+
+The processing works on the **denoised** signal — its samples `x[1], x[2], …,
+x[N]`, sampled at `fs = 4096` per second.
+
+**RMS (root-mean-square)** — the typical size of the signal over `N` samples:
+
+> RMS = √( ( x[1]² + x[2]² + … + x[N]² ) / N )
+
+Squaring makes every value positive, so up- and down-swings both count — that is
+why no separate "rectify" step is needed.
+
+**Activation envelope** — the same RMS taken inside a short window of `W` samples
+(`W = 0.25 s × fs ≈ 1024`) that slides along the signal one sample at a time. For
+a window starting at sample `m`:
+
+> e[m] = √( ( x[m]² + x[m+1]² + … + x[m+W−1]² ) / W )
+
+This is the smooth green line: how hard the muscle works over time.
+
+**MVC reference (per muscle)** — the highest point of that envelope in the MVC
+recording:
+
+> MVC = max over m of e[m]
+
+**Per-window RMS** — the recording is split into `K` equal windows (`K = 6` for
+dynamic, `K = 3` for isometric); window `k` (length `Nₖ`) gets its own RMS:
+
+> RMS\_k = √( ( sum of x[n]² for the samples n in window k ) / Nₖ )
+
+**Percent of maximum** — each window relative to that muscle's maximum:
+
+> %MVC\_k = 100 × RMS\_k / MVC
+
 ---
 
 ## How to read a figure
