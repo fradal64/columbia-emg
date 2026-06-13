@@ -1,0 +1,10 @@
+# Python virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# Large raw signal binaries — kept on disk, not tracked in git (124 MB total)
+data/raw/*.EEG
+
+# OS cruft
+.DS_Store
