@@ -11,7 +11,7 @@ the whole chain:
     3. PROCESSED the activation measure used for the results
                  (rectified + moving-RMS envelope), with the numbers marked:
                    - MVC file  -> the peak  (each muscle's 100% reference)
-                   - dynamic   -> 6 time windows, their RMS and % MVC
+                   - dynamic   -> 3 time windows, their RMS and % MVC
                    - isometric -> 3 windows (initial/central/final), RMS and % MVC
 
 See README.md for a plain explanation of every step.
@@ -34,26 +34,26 @@ RAW_DIR = "data/raw"
 FIG_DIR = "figures"
 
 FILES = {                                   # recording role -> file name
-    "MVC":       "20260609125204.EEG",      # all maximal efforts, one per muscle
-    "dynamic":   "20260609132710.EEG",      # a moving exercise
-    "isometric": "20260609133545.EEG",      # a static (~30 s) hold
+    "MVC":       "20260616101827.EEG",      # all maximal efforts, one per muscle
+    "dynamic":   "20260616102547.EEG",      # a moving exercise
+    "isometric": "20260616101937.EEG",      # a static (~30 s) hold
 }
 
 # Each muscle is the difference of two electrodes (a "bipolar" pair).
 # (label, electrode A index, electrode B index)  -- order = the email's order.
+# Lower limb (quadriceps): the 3 muscles sit on the first 3 bipolar pairs
+# (EMG_1-2, EMG_3-4, EMG_5-6); pairs 4-6 are disconnected/saturated channels.
 MUSCLES = [
-    ("Flexor carpi radialis", 0, 1),
-    ("Biceps brachii",        2, 3),
-    ("Deltoid lateralis",     4, 5),
-    ("Deltoid anterior",      6, 7),
-    ("Upper trapezius",       8, 9),
+    ("Rectus femoris",   0, 1),
+    ("Vastus lateralis", 2, 3),
+    ("Vastus medialis",  4, 5),
 ]
 
 BANDPASS_HZ   = (20.0, 450.0)   # keep only real EMG frequencies
 NOTCH_HZ      = 60.0            # remove mains electrical hum (US = 60 Hz)
 NOTCH_Q       = 30.0
 MVC_WINDOW_MS = 250.0           # width of the sliding window for the RMS envelope
-N_SEGMENTS    = {"dynamic": 6, "isometric": 3, "MVC": None}
+N_SEGMENTS    = {"dynamic": 3, "isometric": 3, "MVC": None}
 PHASE         = {1: "initial", 2: "central", 3: "final"}
 
 
